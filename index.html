@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CIPHER STRATA</title>
+<meta name="description" content="文字・Unicode・UTF-8・16進・2進を相互変換する符号解析ツール">
+<meta name="theme-color" content="#0B1622">
+<meta name="application-name" content="CS-01">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CS-01">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="64x64" href="./icons/favicon-64x64.png">
+<link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="./icons/favicon-16x16.png">
+<style>
+  :root{
+    --bg:#0B1622;
+    --bg2:#0F1D2E;
+    --panel:#132234;
+    --panel2:#16283C;
+    --line:#24384F;
+    --line-soft:#1C2C40;
+    --ink:#C4D4E4;
+    --ink-dim:#7E97AE;
+    --ink-faint:#546A82;
+    --char:#EAF2FA;      /* 文字層 */
+    --dec:#8FB0CC;       /* 番号層 */
+    --hex:#6FC0B0;       /* 16進層（ティール） */
+    --bin:#E0A458;       /* 2進層（琥珀・発光） */
+    --amber-soft:#3A2E1E;
+    --focus:#F0B860;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Roboto Mono",monospace;
+    --jp:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1200px 600px at 50% -10%, #142337 0%, transparent 60%),
+      linear-gradient(180deg,var(--bg) 0%, var(--bg2) 100%);
+    background-attachment:fixed;
+    color:var(--ink);
+    font-family:var(--jp);
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+    line-height:1.6;
+  }
+
+  .wrap{max-width:1080px;margin:0 auto;padding:clamp(20px,4vw,56px) clamp(16px,4vw,40px) 80px;}
+
+  /* ---- 銘板ヘッダー ---- */
+  header{margin-bottom:clamp(28px,5vw,52px);}
+  .plate{
+    display:inline-block;
+    border:1px solid var(--line);
+    border-radius:2px;
+    padding:14px 22px 12px;
+    background:linear-gradient(180deg,var(--panel) 0%, #0E1B2A 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.04), 0 8px 30px rgba(0,0,0,.35);
+  }
+  .plate h1{
+    margin:0;
+    font-family:var(--mono);
+    font-size:clamp(20px,4.4vw,34px);
+    font-weight:600;
+    letter-spacing:.42em;
+    color:var(--char);
+    padding-left:.42em;
+  }
+  .plate .sub-jp{
+    margin-top:8px;
+    font-size:13px;
+    letter-spacing:.5em;
+    color:var(--hex);
+    padding-left:.5em;
+  }
+  .tagline{
+    margin:18px 2px 0;
+    color:var(--ink-dim);
+    font-size:clamp(13px,2.6vw,15px);
+    letter-spacing:.04em;
+  }
+  .tagline .lit{color:var(--bin);}
+
+  /* ---- セクション ---- */
+  section{
+    margin-top:clamp(24px,4vw,40px);
+    border:1px solid var(--line-soft);
+    border-radius:6px;
+    background:linear-gradient(180deg,var(--panel) 0%, var(--bg2) 100%);
+    box-shadow:0 10px 40px rgba(0,0,0,.28);
+    overflow:hidden;
+  }
+  .sec-head{
+    display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;
+    padding:16px 20px;
+    border-bottom:1px solid var(--line-soft);
+    background:rgba(255,255,255,.012);
+  }
+  .sec-num{
+    font-family:var(--mono);font-size:12px;color:var(--ink-faint);
+    letter-spacing:.2em;
+  }
+  .sec-title{font-size:clamp(16px,3vw,19px);font-weight:600;color:var(--char);letter-spacing:.02em;}
+  .sec-sub{font-size:12.5px;color:var(--ink-dim);letter-spacing:.03em;}
+  .sec-body{padding:20px;}
+
+  .field-head{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    margin-bottom:8px;
+  }
+  label.field-label{
+    display:block;font-size:12px;letter-spacing:.16em;color:var(--ink-dim);
+    text-transform:uppercase;margin:0;font-family:var(--mono);
+  }
+  .clear-input{
+    min-height:28px;padding:4px 9px;
+    border:1px solid #294057;border-radius:1px;
+    background:#0A1724;color:var(--ink-dim);
+    font-family:var(--mono);font-size:9.5px;letter-spacing:.12em;
+    cursor:pointer;transition:border-color .15s,color .15s,background .15s,opacity .15s;
+  }
+  .clear-input::before{content:"×";margin-right:6px;color:var(--bin);}
+  .clear-input:hover:not(:disabled),.clear-input:focus-visible:not(:disabled){
+    border-color:#B78242;background:#251E15;color:var(--bin);outline:none;
+  }
+  .clear-input:disabled{opacity:.28;cursor:default;}
+
+  textarea{
+    width:100%;
+    min-height:64px;
+    resize:vertical;
+    background:#0A121D;
+    border:1px solid var(--line);
+    border-radius:4px;
+    color:var(--char);
+    font-family:var(--jp);
+    font-size:16px;
+    padding:12px 14px;
+    line-height:1.5;
+  }
+  textarea.mono{font-family:var(--mono);letter-spacing:.06em;font-size:15px;}
+  textarea:focus{outline:2px solid var(--focus);outline-offset:1px;border-color:var(--focus);}
+  textarea::placeholder{color:var(--ink-faint);}
+
+  /* ---- 地層出力 ---- */
+  .strata{
+    margin-top:20px;
+    display:flex;flex-wrap:wrap;gap:10px;
+    align-items:flex-start;
+  }
+  .strata:empty{display:none;}
+
+  .col{
+    border:1px solid var(--line-soft);
+    border-radius:5px;
+    background:linear-gradient(180deg,#0F1C2C 0%, #0B1420 100%);
+    padding:10px 8px 8px;
+    min-width:58px;
+    text-align:center;
+    animation:sink .5s cubic-bezier(.2,.7,.2,1) both;
+  }
+  @keyframes sink{from{opacity:0;transform:translateY(-8px);}to{opacity:1;transform:none;}}
+
+  .col .glyph{
+    font-family:var(--jp);
+    font-size:26px;line-height:1.1;color:var(--char);
+    min-height:32px;display:flex;align-items:center;justify-content:center;
+    padding:0 4px;
+  }
+  .col .glyph.space{color:var(--ink-faint);font-size:12px;letter-spacing:.05em;}
+  .col .cp{
+    font-family:var(--mono);font-size:11px;color:var(--dec);
+    margin-top:5px;letter-spacing:.02em;
+  }
+  .col .cp .u{color:var(--ink-faint);font-size:10px;display:block;margin-top:1px;}
+  .col .divider{height:1px;background:var(--line-soft);margin:8px 2px;}
+  .byte{margin-top:6px;}
+  .byte:first-of-type{margin-top:0;}
+  .byte .h{font-family:var(--mono);font-size:13px;color:var(--hex);letter-spacing:.08em;}
+  .byte .b{
+    font-family:var(--mono);font-size:12px;color:var(--bin);
+    letter-spacing:.12em;margin-top:2px;
+    text-shadow:0 0 10px rgba(224,164,88,.25);
+  }
+  .col .bytecount{
+    margin-top:8px;font-family:var(--mono);font-size:9.5px;
+    color:var(--ink-faint);letter-spacing:.08em;
+  }
+
+  /* ---- まとめバー ---- */
+  .summary{margin-top:22px;display:flex;flex-direction:column;gap:10px;}
+  .summary:empty{display:none;}
+  .out-row{
+    display:flex;align-items:stretch;gap:8px;
+    border:1px solid var(--line-soft);border-radius:5px;
+    background:#0A121D;overflow:hidden;
+  }
+  .out-row .tag{
+    flex:0 0 auto;display:flex;align-items:center;
+    padding:0 12px;font-family:var(--mono);font-size:11px;
+    letter-spacing:.14em;color:var(--ink-dim);
+    background:rgba(255,255,255,.02);border-right:1px solid var(--line-soft);
+  }
+  .out-row .val{
+    flex:1 1 auto;padding:10px 12px;font-family:var(--mono);
+    font-size:13px;letter-spacing:.06em;color:var(--ink);
+    overflow-x:auto;white-space:nowrap;
+  }
+  .out-row.bin .val{color:var(--bin);}
+  .out-row.hex .val{color:var(--hex);}
+  .copy{
+    flex:0 0 auto;border:none;border-left:1px solid var(--line-soft);
+    background:rgba(255,255,255,.02);color:var(--ink-dim);
+    font-family:var(--mono);font-size:11px;letter-spacing:.1em;
+    padding:0 14px;cursor:pointer;transition:background .15s,color .15s;
+  }
+  .copy:hover,.copy:focus-visible{background:var(--amber-soft);color:var(--bin);outline:none;}
+  .copy.done{color:var(--hex);}
+
+  /* ---- モード選択 ---- */
+  .modes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;}
+  .modes .m{
+    font-family:var(--mono);font-size:12px;letter-spacing:.06em;
+    padding:6px 13px;border:1px solid var(--line);border-radius:20px;
+    background:transparent;color:var(--ink-dim);cursor:pointer;
+    transition:all .15s;
+  }
+  .modes .m:hover{border-color:var(--ink-dim);color:var(--ink);}
+  .modes .m.active{
+    background:var(--panel2);border-color:var(--hex);color:var(--hex);
+  }
+  .modes .m:focus-visible{outline:2px solid var(--focus);outline-offset:1px;}
+
+  .verdict{
+    margin-top:16px;font-family:var(--mono);font-size:12.5px;
+    color:var(--ink-dim);letter-spacing:.03em;min-height:18px;
+  }
+  .verdict b{color:var(--hex);font-weight:600;}
+  .verdict.warn{color:var(--bin);}
+
+  .decoded{
+    margin-top:12px;padding:18px 16px;border-radius:5px;
+    border:1px solid var(--line-soft);
+    background:linear-gradient(180deg,#0F1C2C 0%, #0B1420 100%);
+    min-height:56px;font-size:clamp(20px,4vw,26px);color:var(--char);
+    line-height:1.5;word-break:break-word;
+  }
+  .decoded:empty::before{content:"—";color:var(--ink-faint);}
+  .decoded.empty{color:var(--ink-faint);}
+
+  /* ---- ASCII コード表 ---- */
+  details.chart{
+    margin-top:clamp(24px,4vw,40px);
+    border:1px solid var(--line-soft);
+    border-radius:6px;
+    background:linear-gradient(180deg,var(--panel) 0%, var(--bg2) 100%);
+    box-shadow:0 10px 40px rgba(0,0,0,.28);
+    overflow:hidden;
+  }
+  details.chart summary{
+    list-style:none;cursor:pointer;
+    display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;
+    padding:16px 20px;
+    transition:background .15s;
+  }
+  details.chart summary::-webkit-details-marker{display:none;}
+  details.chart summary:hover{background:rgba(255,255,255,.02);}
+  details.chart summary:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;}
+  details.chart[open] summary{border-bottom:1px solid var(--line-soft);}
+  .chart .arrow{
+    font-family:var(--mono);color:var(--bin);font-size:12px;
+    transition:transform .2s;display:inline-block;
+  }
+  details.chart[open] .arrow{transform:rotate(90deg);}
+  .chart .lit-hint{
+    margin-left:auto;font-family:var(--mono);font-size:11.5px;
+    color:var(--bin);letter-spacing:.06em;
+  }
+  .chart .lit-hint:empty{display:none;}
+
+  .chart-body{padding:18px 20px 22px;}
+  .chart-note{
+    font-size:12.5px;color:var(--ink-dim);margin:0 0 16px;line-height:1.7;
+  }
+  .chart-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(118px,1fr));
+    gap:6px;
+  }
+  .cell{
+    border:1px solid var(--line-soft);
+    border-radius:5px;
+    background:#0A121D;
+    padding:7px 8px 6px;
+    text-align:center;
+    transition:border-color .3s, box-shadow .3s, background .3s;
+  }
+  .cell .c{
+    font-family:var(--mono);font-size:17px;color:var(--char);
+    line-height:1.2;min-height:20px;
+  }
+  .cell .c.ctrl{font-size:10px;color:var(--ink-faint);letter-spacing:.06em;display:flex;align-items:center;justify-content:center;min-height:20px;}
+  .cell .nums{
+    margin-top:4px;font-family:var(--mono);font-size:10px;
+    color:var(--dec);letter-spacing:.02em;
+  }
+  .cell .nums .hx{color:var(--hex);}
+  .cell .bn{
+    margin-top:3px;font-family:var(--mono);font-size:9.5px;
+    color:var(--ink-faint);letter-spacing:.06em;
+  }
+  .cell.lit{
+    border-color:var(--bin);
+    background:rgba(224,164,88,.07);
+    box-shadow:0 0 14px rgba(224,164,88,.24), inset 0 0 8px rgba(224,164,88,.05);
+  }
+  .cell.lit .bn{color:var(--bin);}
+  .ctrl-toggle{
+    margin-top:16px;
+    font-family:var(--mono);font-size:11.5px;letter-spacing:.08em;
+    background:transparent;border:1px solid var(--line);border-radius:20px;
+    color:var(--ink-dim);padding:6px 14px;cursor:pointer;
+    transition:all .15s;
+  }
+  .ctrl-toggle:hover{border-color:var(--ink-dim);color:var(--ink);}
+  .ctrl-grid{margin-top:12px;}
+  .ctrl-grid.hidden{display:none;}
+
+  /* ---- footer 解説 ---- */
+  footer{
+    margin-top:48px;padding-top:24px;border-top:1px solid var(--line-soft);
+    color:var(--ink-dim);font-size:13px;line-height:1.85;
+  }
+  footer h2{
+    font-family:var(--mono);font-size:12px;letter-spacing:.2em;
+    color:var(--ink-faint);font-weight:600;margin:0 0 14px;text-transform:uppercase;
+  }
+  footer .note{margin:0 0 12px;}
+  footer code{
+    font-family:var(--mono);background:#0A121D;border:1px solid var(--line-soft);
+    border-radius:3px;padding:1px 6px;color:var(--hex);font-size:12px;
+  }
+  footer .k-bin{color:var(--bin);}
+  footer .k-hex{color:var(--hex);}
+  footer .k-dec{color:var(--dec);}
+
+  @media (max-width:560px){
+    .out-row .tag{padding:0 8px;}
+    .col{min-width:50px;}
+    .col .glyph{font-size:22px;}
+    .chart-grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .col{animation:none;}
+  }
+
+  /* ============================================================
+     REFINED INSTRUMENT SKIN
+     元の色設計と可読性を保ち、観測端末らしい硬質さだけを追加
+     ============================================================ */
+  :root{
+    --bg-deep:#07111B;
+    --panel-deep:#0B1724;
+    --edge-hi:rgba(143,176,204,.18);
+    --grid:rgba(143,176,204,.035);
+    --shadow-deep:rgba(0,0,0,.52);
+  }
+
+  body{
+    position:relative;
+    background:
+      radial-gradient(900px 520px at 72% -8%, rgba(45,76,108,.22) 0%, transparent 66%),
+      radial-gradient(700px 460px at -8% 38%, rgba(30,79,83,.10) 0%, transparent 68%),
+      linear-gradient(180deg,var(--bg-deep) 0%, var(--bg) 44%, #091521 100%);
+  }
+  body::before{
+    content:"";
+    position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:
+      linear-gradient(var(--grid) 1px,transparent 1px),
+      linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+    background-size:32px 32px;
+    -webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,.78),transparent 78%);
+    mask-image:linear-gradient(to bottom,rgba(0,0,0,.78),transparent 78%);
+  }
+  body::after{
+    content:"";
+    position:fixed;inset:0;pointer-events:none;z-index:0;
+    box-shadow:inset 0 0 140px rgba(0,0,0,.48);
+  }
+  .wrap{position:relative;z-index:1;max-width:1120px;padding-top:clamp(28px,5vw,68px);}
+
+  header{
+    display:grid;
+    grid-template-columns:minmax(0,auto) 1fr;
+    gap:clamp(18px,3vw,34px);
+    align-items:end;
+    margin-bottom:clamp(34px,6vw,64px);
+  }
+  .plate{
+    position:relative;
+    min-width:min(100%,520px);
+    padding:17px 24px 15px;
+    border-color:#2A4058;
+    border-radius:1px;
+    background:
+      linear-gradient(90deg,rgba(111,192,176,.055),transparent 34%),
+      linear-gradient(180deg,#132336 0%,#0B1724 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.045),
+      inset 0 -1px 0 rgba(0,0,0,.42),
+      0 16px 46px rgba(0,0,0,.38);
+  }
+  .plate::before,.plate::after{
+    content:"";position:absolute;width:9px;height:9px;
+    border-color:rgba(143,176,204,.42);border-style:solid;
+  }
+  .plate::before{left:6px;top:6px;border-width:1px 0 0 1px;}
+  .plate::after{right:6px;bottom:6px;border-width:0 1px 1px 0;}
+  .plate-meta{
+    display:flex;justify-content:space-between;gap:16px;
+    margin-bottom:8px;padding-bottom:7px;
+    border-bottom:1px solid rgba(143,176,204,.13);
+    font-family:var(--mono);font-size:9.5px;line-height:1;
+    letter-spacing:.18em;color:var(--ink-faint);
+  }
+  .plate-meta span:last-child{color:var(--hex);}
+  .plate h1{
+    font-size:clamp(21px,4.2vw,36px);
+    font-weight:560;
+    letter-spacing:.38em;
+    text-shadow:0 1px 0 #000,0 0 24px rgba(143,176,204,.08);
+  }
+  .plate .sub-jp{margin-top:9px;font-size:12px;letter-spacing:.58em;color:#79ABAB;}
+  .tagline{
+    position:relative;
+    max-width:430px;
+    margin:0 0 2px;
+    padding:2px 0 2px 18px;
+    border-left:1px solid rgba(111,192,176,.48);
+    line-height:1.9;
+  }
+  .tagline::before{
+    content:"STATUS / READY";
+    display:block;margin-bottom:5px;
+    font-family:var(--mono);font-size:9.5px;letter-spacing:.18em;color:var(--ink-faint);
+  }
+  .tagline .lit{text-shadow:0 0 9px rgba(224,164,88,.22);}
+
+  section,details.chart{
+    position:relative;
+    border-color:#1E3348;
+    border-radius:2px;
+    background:
+      linear-gradient(90deg,rgba(143,176,204,.025),transparent 28%),
+      linear-gradient(180deg,#101F31 0%,#0B1724 100%);
+    box-shadow:
+      0 20px 54px var(--shadow-deep),
+      inset 0 1px 0 rgba(255,255,255,.025);
+  }
+  section::before,details.chart::before{
+    content:"";position:absolute;left:-1px;top:18px;width:2px;height:34px;
+    background:linear-gradient(var(--hex),rgba(111,192,176,.08));
+  }
+  .sec-head,details.chart summary{
+    padding:15px 20px 14px;
+    border-bottom-color:#1B3045;
+    background:
+      linear-gradient(90deg,rgba(111,192,176,.035),transparent 46%),
+      rgba(255,255,255,.006);
+  }
+  .sec-num{font-size:10.5px;letter-spacing:.24em;color:#627A91;}
+  .sec-title{font-size:clamp(16px,3vw,18px);font-weight:560;letter-spacing:.055em;}
+  .sec-sub{margin-left:auto;font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;color:#6F879D;}
+  .sec-body{padding:clamp(18px,3vw,26px);}
+
+  label.field-label{
+    margin-bottom:9px;
+    font-size:10.5px;letter-spacing:.22em;color:#70889F;
+  }
+  textarea{
+    min-height:68px;
+    border-color:#294057;
+    border-radius:1px;
+    background:
+      linear-gradient(180deg,rgba(255,255,255,.012),transparent 28%),
+      #07111B;
+    box-shadow:inset 0 1px 8px rgba(0,0,0,.42);
+    transition:border-color .18s,box-shadow .18s,background .18s;
+  }
+  textarea:hover{border-color:#36526E;}
+  textarea:focus{
+    outline:none;
+    border-color:#B98B4D;
+    background:#08131F;
+    box-shadow:
+      inset 0 1px 10px rgba(0,0,0,.48),
+      0 0 0 1px rgba(240,184,96,.18),
+      0 0 22px rgba(224,164,88,.075);
+  }
+
+  .strata{gap:8px;margin-top:22px;}
+  .col{
+    position:relative;
+    min-width:61px;
+    padding:13px 8px 9px;
+    border-color:#20354A;
+    border-radius:1px;
+    background:
+      linear-gradient(180deg,rgba(143,176,204,.035),transparent 25%),
+      #091522;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.025),inset 0 -10px 22px rgba(0,0,0,.18);
+  }
+  .col::before{
+    content:"";position:absolute;top:-1px;left:14px;right:14px;height:1px;
+    background:rgba(111,192,176,.56);
+  }
+  .col .glyph{font-size:25px;font-weight:520;}
+  .col .cp{margin-top:7px;color:#8EA9C1;}
+  .col .divider{margin:9px 1px;background:#1B3044;}
+  .byte .h{font-size:12.5px;color:#73B8AD;}
+  .byte .b{font-size:11.5px;text-shadow:0 0 8px rgba(224,164,88,.18);}
+
+  .summary{gap:8px;}
+  .out-row{
+    gap:0;
+    border-color:#20364B;border-radius:1px;
+    background:#07111B;
+    box-shadow:inset 0 1px 8px rgba(0,0,0,.28);
+  }
+  .out-row .tag{
+    min-width:58px;justify-content:center;
+    border-right-color:#20364B;
+    background:linear-gradient(180deg,#132437,#0D1B2A);
+    color:#7890A6;
+  }
+  .out-row .val{padding:11px 13px;font-size:12.5px;}
+  .copy{
+    border-left-color:#20364B;
+    background:#0D1B29;
+    padding:0 16px;
+  }
+  .copy:hover,.copy:focus-visible{background:#251E15;color:#E5AC5C;}
+
+  .modes{
+    display:inline-flex;max-width:100%;gap:0;margin-bottom:18px;
+    border:1px solid #294057;border-radius:1px;overflow-x:auto;
+    background:#08131E;
+  }
+  .modes .m{
+    flex:0 0 auto;
+    padding:7px 13px;
+    border:0;border-right:1px solid #24394E;border-radius:0;
+    background:transparent;
+    font-size:10.5px;letter-spacing:.08em;
+  }
+  .modes .m:last-child{border-right:0;}
+  .modes .m:hover{background:rgba(143,176,204,.04);}
+  .modes .m.active{
+    background:linear-gradient(180deg,#183146,#102536);
+    color:#86C7BC;
+    box-shadow:inset 0 -1px 0 var(--hex);
+  }
+
+  .verdict{margin-top:14px;font-size:11.5px;}
+  .decoded{
+    border-color:#20364A;border-radius:1px;
+    background:#08131E;
+    box-shadow:inset 0 1px 9px rgba(0,0,0,.34);
+  }
+
+  details.chart summary{align-items:center;}
+  .chart .arrow{font-size:10px;color:#C58E45;}
+  .chart .lit-hint{font-size:10px;}
+  .cell{
+    border-color:#20354A;border-radius:1px;background:#08131E;
+  }
+  .cell.lit{
+    border-color:#B78242;
+    background:rgba(224,164,88,.055);
+    box-shadow:0 0 12px rgba(224,164,88,.14),inset 0 0 9px rgba(224,164,88,.025);
+  }
+  .ctrl-toggle{
+    border-radius:1px;border-color:#294057;background:#0A1724;
+  }
+
+  footer{border-top-color:#1A2E42;}
+  footer h2{font-size:10.5px;letter-spacing:.24em;}
+
+  @media (max-width:760px){
+    header{grid-template-columns:1fr;align-items:start;gap:18px;}
+    .plate{width:100%;min-width:0;}
+    .tagline{max-width:none;margin-left:2px;}
+    .sec-sub{width:100%;margin-left:0;padding-left:0;}
+  }
+  @media (max-width:560px){
+    .wrap{padding-left:14px;padding-right:14px;padding-bottom:64px;}
+    .plate{padding:15px 16px 14px;}
+    .plate-meta{font-size:8.5px;letter-spacing:.12em;}
+    .plate h1{font-size:clamp(19px,5.6vw,23px);letter-spacing:.24em;padding-left:.24em;}
+    .plate .sub-jp{font-size:11px;letter-spacing:.46em;padding-left:.46em;}
+    section,details.chart{margin-top:22px;}
+    .sec-head,details.chart summary{padding:14px 16px 13px;gap:8px 10px;}
+    .sec-body{padding:17px 15px 18px;}
+    .strata{gap:6px;}
+    .col{min-width:52px;padding-left:6px;padding-right:6px;}
+    .col .glyph{font-size:22px;}
+    .out-row .tag{min-width:48px;padding:0 8px;font-size:9.5px;}
+    .out-row .val{font-size:11.5px;}
+    .copy{padding:0 11px;font-size:10px;}
+    .clear-input{min-height:30px;padding:4px 9px;font-size:9px;}
+    .modes{width:100%;}
+    .modes .m{flex:1 0 auto;padding-left:10px;padding-right:10px;}
+  }
+
+
+  /* ============================================================
+     V2 / BEZEL + COMPACT ASCII INDEX
+     外枠だけを浅く立体化し、情報面は平面のまま保つ
+     ============================================================ */
+  section,details.chart{
+    box-shadow:
+      0 24px 62px rgba(0,0,0,.46),
+      0 2px 0 rgba(0,0,0,.58),
+      inset 0 1px 0 rgba(185,210,232,.055),
+      inset 1px 0 0 rgba(185,210,232,.022),
+      inset -1px 0 0 rgba(0,0,0,.28),
+      inset 0 -1px 0 rgba(0,0,0,.48);
+  }
+  section::after,details.chart::after{
+    content:"";
+    position:absolute;inset:4px;
+    border:1px solid rgba(126,151,174,.055);
+    pointer-events:none;z-index:3;
+  }
+  section > *,details.chart > *{position:relative;z-index:1;}
+  .plate{
+    box-shadow:
+      0 18px 48px rgba(0,0,0,.40),
+      0 2px 0 rgba(0,0,0,.62),
+      inset 0 1px 0 rgba(220,235,248,.065),
+      inset 0 -1px 0 rgba(0,0,0,.54);
+  }
+  .sec-head,details.chart summary{
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.018),inset 0 -1px 0 rgba(0,0,0,.24);
+  }
+  .sec-head::after,details.chart summary::after{
+    content:"";position:absolute;left:20px;right:20px;bottom:-1px;height:1px;
+    background:linear-gradient(90deg,rgba(111,192,176,.20),transparent 58%);
+  }
+  .ascii-inspector{
+    display:grid;
+    grid-template-columns:auto 72px minmax(0,1fr);
+    align-items:stretch;
+    min-height:72px;
+    margin:0 0 14px;
+    border:1px solid #294057;
+    background:
+      linear-gradient(90deg,rgba(111,192,176,.045),transparent 34%),
+      #07111B;
+    box-shadow:inset 0 1px 9px rgba(0,0,0,.40),0 1px 0 rgba(255,255,255,.018);
+  }
+  .ascii-inspector-label{
+    display:flex;align-items:center;
+    padding:0 14px;
+    border-right:1px solid #20364B;
+    font-family:var(--mono);font-size:9px;letter-spacing:.18em;
+    color:var(--ink-faint);writing-mode:vertical-rl;transform:rotate(180deg);
+  }
+  .ascii-inspector-glyph{
+    display:flex;align-items:center;justify-content:center;
+    border-right:1px solid #20364B;
+    font-family:var(--mono);font-size:30px;line-height:1;color:var(--char);
+    text-shadow:0 0 18px rgba(143,176,204,.12);
+  }
+  .ascii-inspector-values{
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+    min-width:0;
+  }
+  .ascii-inspector-values span{
+    display:flex;flex-direction:column;justify-content:center;gap:2px;
+    min-width:0;padding:9px 14px;border-right:1px solid #20364B;
+  }
+  .ascii-inspector-values span:last-child{border-right:0;}
+  .ascii-inspector-values small{
+    font-family:var(--mono);font-size:8.5px;letter-spacing:.16em;color:var(--ink-faint);
+  }
+  .ascii-inspector-values b{
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    font-family:var(--mono);font-size:13px;font-weight:500;letter-spacing:.08em;color:var(--dec);
+  }
+  .ascii-inspector-values span:nth-child(2) b{color:var(--hex);}
+  .ascii-inspector-values span:nth-child(3) b{color:var(--bin);}
+  .chart-mobile-hint{
+    display:none;margin:0 0 10px;
+    font-family:var(--mono);font-size:9px;letter-spacing:.08em;color:var(--ink-faint);
+  }
+  .cell{
+    appearance:none;-webkit-appearance:none;
+    width:100%;font:inherit;cursor:pointer;
+  }
+  .cell:hover{border-color:#36526E;background:#0A1826;}
+  .cell.selected{
+    border-color:var(--hex);
+    box-shadow:inset 0 0 0 1px rgba(111,192,176,.11),0 0 11px rgba(111,192,176,.09);
+  }
+  .cell:focus-visible{outline:1px solid var(--focus);outline-offset:1px;}
+
+  @media (max-width:560px){
+    .chart-body{padding:14px 12px 16px;}
+    .chart-note{font-size:11.5px;line-height:1.65;margin-bottom:12px;}
+    .ascii-inspector{
+      grid-template-columns:46px minmax(0,1fr);
+      min-height:0;margin-bottom:8px;
+    }
+    .ascii-inspector-label{display:none;}
+    .ascii-inspector-glyph{
+      grid-row:1 / span 1;
+      min-height:50px;font-size:24px;
+    }
+    .ascii-inspector-values{grid-template-columns:repeat(3,minmax(0,1fr));}
+    .ascii-inspector-values span{padding:7px 5px;align-items:center;text-align:center;}
+    .ascii-inspector-values small{font-size:7px;letter-spacing:.10em;}
+    .ascii-inspector-values b{font-size:9.5px;letter-spacing:.02em;}
+    .chart-mobile-hint{display:block;}
+    .chart-grid{
+      grid-template-columns:repeat(8,minmax(0,1fr));
+      gap:3px;
+    }
+    .cell{
+      min-width:0;padding:5px 1px 4px;
+      border-radius:1px;
+    }
+    .cell .c{font-size:15px;min-height:18px;}
+    .cell .c.ctrl{font-size:7px;letter-spacing:0;min-height:18px;}
+    .cell .nums{margin-top:1px;font-size:0;line-height:1.1;}
+    .cell .nums .hx{font-size:8px;letter-spacing:.02em;}
+    .cell .bn{display:none;}
+    .ctrl-toggle{width:100%;margin-top:10px;padding:7px 8px;font-size:9.5px;}
+    .ctrl-grid{margin-top:8px;}
+  }
+
+  /* V3 / COMPACT HEADER */
+  header{
+    display:block;
+    margin-bottom:clamp(24px,4vw,42px);
+  }
+  header .plate{
+    width:min(100%,680px);
+    min-width:0;
+  }
+  .plate-meta span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  @media (max-width:560px){
+    header{margin-bottom:20px;}
+  }
+
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="plate">
+      <div class="plate-meta"><span>TEXT / UNICODE / UTF-8 / HEX / BINARY</span><span>CS—01</span></div>
+      <h1>CIPHER STRATA</h1>
+    </div>
+  </header>
+
+  <!-- ============ ENCODE ============ -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-num">STRATUM 01</span>
+      <span class="sec-title">ENCODE</span>
+      <span class="sec-sub">TEXT → CODE POINT → HEX → BINARY</span>
+    </div>
+    <div class="sec-body">
+      <div class="field-head">
+        <label class="field-label" for="enc-in">TEXT INPUT</label>
+        <button class="clear-input" id="clear-enc" type="button" aria-label="入力した文字を削除" disabled>CLEAR</button>
+      </div>
+      <textarea id="enc-in" placeholder="Hello" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      <div class="strata" id="strata"></div>
+      <div class="summary" id="summary"></div>
+    </div>
+  </section>
+
+  <!-- ============ ASCII INDEX ============ -->
+  <details class="chart" id="chart">
+    <summary>
+      <span class="arrow">▶</span>
+      <span class="sec-num">STRATUM 02</span>
+      <span class="sec-title">ASCII INDEX</span>
+      <span class="sec-sub">DEC / HEX / BINARY</span>
+      <span class="lit-hint" id="lit-hint"></span>
+    </summary>
+    <div class="chart-body">
+      <p class="chart-note">ASCIIは英数字と記号に番号を振った、いちばん古い取り決めです。上の欄に文字を打つと、該当する文字がここで琥珀色に灯ります。日本語はこの表の外（UTF-8の領域）にいるため、灯りません。</p>
+      <div class="ascii-inspector" id="ascii-inspector" aria-live="polite">
+        <div class="ascii-inspector-label">SELECTED CODE</div>
+        <div class="ascii-inspector-glyph" id="ascii-glyph">A</div>
+        <div class="ascii-inspector-values">
+          <span><small>DEC</small><b id="ascii-dec">65</b></span>
+          <span><small>HEX</small><b id="ascii-hex">41</b></span>
+          <span><small>BIN</small><b id="ascii-bin">01000001</b></span>
+        </div>
+      </div>
+      <p class="chart-mobile-hint">文字をタップすると、詳しい符号を上の表示器で確認できます。</p>
+      <div class="chart-grid" id="grid-print"></div>
+      <button class="ctrl-toggle" id="ctrl-toggle" type="button">制御文字（0–31, 127）も見る ▾</button>
+      <div class="chart-grid ctrl-grid hidden" id="grid-ctrl"></div>
+    </div>
+  </details>
+
+  <!-- ============ DECODE ============ -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-num">STRATUM 03</span>
+      <span class="sec-title">DECODE</span>
+      <span class="sec-sub">BINARY / HEX / DECIMAL → TEXT</span>
+    </div>
+    <div class="sec-body">
+      <div class="modes" id="modes" role="group" aria-label="読み取りモード">
+        <button class="m active" data-mode="auto">自動判別</button>
+        <button class="m" data-mode="bin">2進</button>
+        <button class="m" data-mode="hex">16進</button>
+        <button class="m" data-mode="dec">10進(番号)</button>
+      </div>
+      <div class="field-head">
+        <label class="field-label" for="dec-in">CODE INPUT</label>
+        <button class="clear-input" id="clear-dec" type="button" aria-label="入力した符号を削除" disabled>CLEAR</button>
+      </div>
+      <textarea id="dec-in" class="mono" placeholder="01001000 01100101 01101100 01101100 01101111" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      <div class="verdict" id="verdict"></div>
+      <div class="decoded empty" id="decoded"></div>
+    </div>
+  </section>
+
+  <footer>
+    <h2>この装置について</h2>
+    <p class="note">同じ一文字を、違う服で着せ替えているだけです。<code>A</code> は Unicode の <span class="k-dec">番号 65</span>、それを 16進で書けば <span class="k-hex">41</span>、2進で書けば <span class="k-bin">01000001</span>。中身はどれも同じ数です。</p>
+    <p class="note">日本語は番号だけでは足りず、<strong style="color:var(--ink)">UTF-8</strong> という取り決めで複数バイトに展開されます。「愛」は番号こそ <span class="k-dec">U+611B</span> ひとつですが、送るときは <span class="k-hex">E6 84 9B</span> の3バイト＝<span class="k-bin">24個</span>の 0 と 1 になります。柱が縦に伸びるのはそのためです。</p>
+    <p class="note">符号を戻すとき、頭に印があれば迷いません。<code>0b</code> は「これは2進」、<code>0x</code> は「これは16進」の合図です。印がなければ、装置が並びから推測します（読んだ結果は毎回表示されます）。</p>
+    <p class="note" style="color:var(--ink-faint);margin-bottom:0;">依存なしの単一ファイル。そのまま GitHub Pages に置けます。</p>
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const encIn   = document.getElementById('enc-in');
+  const strata  = document.getElementById('strata');
+  const summary = document.getElementById('summary');
+  const decIn   = document.getElementById('dec-in');
+  const verdict = document.getElementById('verdict');
+  const decoded = document.getElementById('decoded');
+  const modesEl = document.getElementById('modes');
+  const litHint = document.getElementById('lit-hint');
+  const clearEnc = document.getElementById('clear-enc');
+  const clearDec = document.getElementById('clear-dec');
+
+  const encoder = new TextEncoder();
+
+  function updateClearButtons(){
+    clearEnc.disabled = encIn.value.length === 0;
+    clearDec.disabled = decIn.value.length === 0;
+  }
+
+  clearEnc.addEventListener('click', ()=>{
+    encIn.value = '';
+    encode();
+    updateClearButtons();
+    encIn.focus();
+  });
+
+  clearDec.addEventListener('click', ()=>{
+    decIn.value = '';
+    decode();
+    updateClearButtons();
+    decIn.focus();
+  });
+
+  // ---------- コピー（プレビュー枠内でも動くフォールバック付き） ----------
+  function copyText(text){
+    if(navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext){
+      return navigator.clipboard.writeText(text)
+        .then(()=>true)
+        .catch(()=>fallbackCopy(text));
+    }
+    return Promise.resolve(fallbackCopy(text));
+  }
+  function fallbackCopy(text){
+    try{
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly','');
+      ta.style.position='fixed';
+      ta.style.top='0'; ta.style.left='0';
+      ta.style.width='1px'; ta.style.height='1px';
+      ta.style.opacity='0';
+      document.body.appendChild(ta);
+      ta.focus(); ta.select();
+      ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    }catch(e){ return false; }
+  }
+
+  // ---------- 文字 → 符号 ----------
+  function toHex(n){ return n.toString(16).toUpperCase().padStart(2,'0'); }
+  function toBin(n){ return n.toString(2).padStart(8,'0'); }
+
+  function encode(){
+    const str = encIn.value;
+    strata.innerHTML = '';
+    summary.innerHTML = '';
+    updateGlow(str);
+    if(!str) return;
+
+    const chars = Array.from(str);           // サロゲートペア・絵文字対応
+    const allBin = [];
+    const allHex = [];
+
+    for(const ch of chars){
+      const col = document.createElement('div');
+      col.className = 'col';
+
+      const isSpace = ch === ' ';
+      const isNewline = ch === '\n';
+      const glyph = document.createElement('div');
+      glyph.className = 'glyph' + (isSpace || isNewline ? ' space' : '');
+      glyph.textContent = isSpace ? '␣' : (isNewline ? '⏎' : ch);
+      col.appendChild(glyph);
+
+      const cp = ch.codePointAt(0);
+      const cpEl = document.createElement('div');
+      cpEl.className = 'cp';
+      cpEl.innerHTML = cp + '<span class="u">U+' + cp.toString(16).toUpperCase().padStart(4,'0') + '</span>';
+      col.appendChild(cpEl);
+
+      const div = document.createElement('div');
+      div.className = 'divider';
+      col.appendChild(div);
+
+      const bytes = encoder.encode(ch);
+      bytes.forEach(b=>{
+        const bt = document.createElement('div');
+        bt.className = 'byte';
+        const h = toHex(b), bin = toBin(b);
+        bt.innerHTML = '<div class="h">'+h+'</div><div class="b">'+bin+'</div>';
+        col.appendChild(bt);
+        allHex.push(h);
+        allBin.push(bin);
+      });
+
+      if(bytes.length > 1){
+        const bc = document.createElement('div');
+        bc.className = 'bytecount';
+        bc.textContent = bytes.length + ' bytes';
+        col.appendChild(bc);
+      }
+
+      strata.appendChild(col);
+    }
+
+    buildRow('BIN', allBin.join(' '), 'bin');
+    buildRow('HEX', allHex.join(' '), 'hex');
+  }
+
+  function buildRow(tag, value, cls){
+    const row = document.createElement('div');
+    row.className = 'out-row ' + cls;
+    const t = document.createElement('div'); t.className='tag'; t.textContent=tag;
+    const v = document.createElement('div'); v.className='val'; v.textContent=value;
+    const btn = document.createElement('button');
+    btn.className='copy'; btn.type='button'; btn.textContent='コピー';
+    btn.addEventListener('click', ()=>{
+      copyText(value).then(ok=>{
+        btn.textContent = ok ? '済' : '不可';
+        btn.classList.add('done');
+        setTimeout(()=>{ btn.textContent='コピー'; btn.classList.remove('done'); }, 1300);
+      });
+    });
+    row.appendChild(t); row.appendChild(v); row.appendChild(btn);
+    summary.appendChild(row);
+  }
+
+  // ---------- 符号 → 文字 ----------
+  let currentMode = 'auto';
+
+  modesEl.addEventListener('click', e=>{
+    const b = e.target.closest('.m');
+    if(!b) return;
+    modesEl.querySelectorAll('.m').forEach(m=>m.classList.remove('active'));
+    b.classList.add('active');
+    currentMode = b.dataset.mode;
+    decode();
+  });
+
+  function detect(raw){
+    let s = raw.trim();
+    if(/^0b/i.test(s)) return {mode:'bin', forced:true};
+    if(/^0x/i.test(s)) return {mode:'hex', forced:true};
+    const c = s.replace(/\s+/g,'');
+    if(!c) return {mode:null};
+    if(/^[01]+$/.test(c)) return {mode:'bin'};
+    if(/^[0-9a-f]+$/i.test(c) && /[a-f]/i.test(c)) return {mode:'hex'};
+    if(/^[0-9]+$/.test(c)){
+      const toks = s.trim().split(/\s+/);
+      if(toks.some(t=>t.length>2)) return {mode:'dec', note:'桁数から10進(番号)と判断'};
+      return {mode:'hex', note:'2桁区切りとみて16進。10進なら左で切替'};
+    }
+    return {mode:null};
+  }
+
+  const MODE_LABEL = {bin:'2進', hex:'16進', dec:'10進(番号)'};
+
+  function stripPrefix(s){
+    return s.trim().replace(/^0b/i,'').replace(/^0x/i,'');
+  }
+
+  function decode(){
+    const raw = decIn.value;
+    if(!raw.trim()){
+      verdict.textContent=''; verdict.classList.remove('warn');
+      decoded.textContent=''; decoded.classList.add('empty');
+      return;
+    }
+
+    let mode = currentMode, note = '';
+    if(mode === 'auto'){
+      const d = detect(raw);
+      mode = d.mode; note = d.note || '';
+      if(!mode){
+        showWarn('この並びは 2進・16進・10進 のどれとも読めませんでした。');
+        return;
+      }
+    }
+
+    try{
+      let text;
+      if(mode === 'bin')       text = fromBin(raw);
+      else if(mode === 'hex')  text = fromHex(raw);
+      else                     text = fromDec(raw);
+
+      decoded.textContent = text;
+      decoded.classList.remove('empty');
+      let msg = '<b>'+MODE_LABEL[mode]+'</b> として解読しました';
+      if(currentMode==='auto' && note) msg += '　—　'+note;
+      verdict.innerHTML = msg;
+      verdict.classList.remove('warn');
+    }catch(err){
+      showWarn(err.message || 'この符号は文字に戻せませんでした。');
+    }
+  }
+
+  function showWarn(msg){
+    verdict.textContent = msg;
+    verdict.classList.add('warn');
+    decoded.textContent = '';
+    decoded.classList.add('empty');
+  }
+
+  function fromBin(raw){
+    const bits = stripPrefix(raw).replace(/\s+/g,'');
+    if(!/^[01]+$/.test(bits)) throw new Error('2進には 0 と 1 以外が混じっています。');
+    if(bits.length % 8 !== 0) throw new Error('2進が8桁ずつに割り切れません（1文字＝8桁の倍数です）。');
+    const bytes = [];
+    for(let i=0;i<bits.length;i+=8){ bytes.push(parseInt(bits.slice(i,i+8),2)); }
+    return bytesToText(bytes);
+  }
+
+  function fromHex(raw){
+    const hex = stripPrefix(raw).replace(/\s+/g,'');
+    if(!/^[0-9a-f]+$/i.test(hex)) throw new Error('16進には 0–9 と A–F 以外が混じっています。');
+    if(hex.length % 2 !== 0) throw new Error('16進が2桁ずつに割り切れません（1バイト＝2桁です）。');
+    const bytes = [];
+    for(let i=0;i<hex.length;i+=2){ bytes.push(parseInt(hex.slice(i,i+2),16)); }
+    return bytesToText(bytes);
+  }
+
+  function fromDec(raw){
+    const toks = raw.trim().split(/\s+/);
+    let out = '';
+    for(const t of toks){
+      if(!/^[0-9]+$/.test(t)) throw new Error('10進(番号)には数字とスペース以外が使えません。');
+      const n = parseInt(t,10);
+      if(n > 0x10FFFF) throw new Error('番号 '+t+' は文字の範囲を超えています。');
+      try{ out += String.fromCodePoint(n); }
+      catch(e){ throw new Error('番号 '+t+' は文字に対応していません。'); }
+    }
+    return out;
+  }
+
+  function bytesToText(bytes){
+    const arr = new Uint8Array(bytes);
+    try{
+      return new TextDecoder('utf-8',{fatal:true}).decode(arr);
+    }catch(e){
+      throw new Error('UTF-8 として不正な並びでした（文字に戻せません）。');
+    }
+  }
+
+  // ---------- ASCII コード表 ----------
+  const CTRL_NAMES = ['NUL','SOH','STX','ETX','EOT','ENQ','ACK','BEL','BS','HT','LF','VT','FF','CR','SO','SI','DLE','DC1','DC2','DC3','DC4','NAK','SYN','ETB','CAN','EM','SUB','ESC','FS','GS','RS','US'];
+  const cells = new Array(128);
+  const asciiGlyph = document.getElementById('ascii-glyph');
+  const asciiDec = document.getElementById('ascii-dec');
+  const asciiHex = document.getElementById('ascii-hex');
+  const asciiBin = document.getElementById('ascii-bin');
+  let selectedAscii = 65;
+
+  function asciiLabel(i){
+    const isCtrl = i < 32 || i === 127;
+    if(isCtrl) return i === 127 ? 'DEL' : CTRL_NAMES[i];
+    return i === 32 ? '␣' : String.fromCharCode(i);
+  }
+
+  function selectAscii(i){
+    if(!Number.isInteger(i) || i < 0 || i > 127) return;
+    if(cells[selectedAscii]) cells[selectedAscii].classList.remove('selected');
+    selectedAscii = i;
+    if(cells[i]) cells[i].classList.add('selected');
+    asciiGlyph.textContent = asciiLabel(i);
+    asciiDec.textContent = String(i);
+    asciiHex.textContent = i.toString(16).toUpperCase().padStart(2,'0');
+    asciiBin.textContent = i.toString(2).padStart(8,'0');
+  }
+
+  (function buildChart(){
+    const gridP = document.getElementById('grid-print');
+    const gridC = document.getElementById('grid-ctrl');
+    const fragP = document.createDocumentFragment();
+    const fragC = document.createDocumentFragment();
+
+    for(let i=0;i<128;i++){
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'cell';
+      cell.dataset.code = String(i);
+      const isCtrl = i < 32 || i === 127;
+      const label = asciiLabel(i);
+      cell.setAttribute('aria-label', label+'：10進 '+i+'、16進 '+i.toString(16).toUpperCase().padStart(2,'0')+'、2進 '+i.toString(2).padStart(8,'0'));
+      cell.addEventListener('click', ()=>selectAscii(i));
+      cell.innerHTML =
+        '<div class="c'+(isCtrl?' ctrl':'')+'">'+escapeHtml(label)+'</div>'+
+        '<div class="nums">'+i+' <span class="hx">'+i.toString(16).toUpperCase().padStart(2,'0')+'</span></div>'+
+        '<div class="bn">'+i.toString(2).padStart(8,'0')+'</div>';
+      cells[i] = cell;
+      (isCtrl ? fragC : fragP).appendChild(cell);
+    }
+    gridP.appendChild(fragP);
+    gridC.appendChild(fragC);
+    selectAscii(65);
+
+    const tgl = document.getElementById('ctrl-toggle');
+    tgl.addEventListener('click', ()=>{
+      const hidden = gridC.classList.toggle('hidden');
+      tgl.textContent = hidden ? '制御文字（0–31, 127）も見る ▾' : '制御文字を隠す ▴';
+    });
+  })();
+
+  function escapeHtml(s){
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function updateGlow(str){
+    for(const c of cells){ c.classList.remove('lit'); }
+    const set = new Set();
+    for(const ch of Array.from(str)){
+      const cp = ch.codePointAt(0);
+      if(cp <= 127) set.add(cp);
+    }
+    set.forEach(cp=>cells[cp].classList.add('lit'));
+    if(set.size === 1) selectAscii(set.values().next().value);
+    litHint.textContent = set.size > 0 ? '◆ '+set.size+'文字が点灯中' : '';
+  }
+
+  encIn.addEventListener('input', ()=>{ encode(); updateClearButtons(); });
+  decIn.addEventListener('input', ()=>{ decode(); updateClearButtons(); });
+  updateClearButtons();
+})();
+</script>
+</body>
+</html>
